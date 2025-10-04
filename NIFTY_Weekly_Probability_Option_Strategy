@@ -1,0 +1,535 @@
+//@version=6
+indicator("NIFTY Weekly Probability Option Strategy", overlay=true, max_lines_count=500)
+
+// ============================================
+// USER INPUTS
+// ============================================
+probabilityInput = input.float(85.0, "Target Probability (%)", minval=0, maxval=100, step=0.1)
+showWednesdayOpen = input.bool(true, "Show Week Open Line")
+showStrikeLevel = input.bool(true, "Show Option Strike Level")
+showLabels = input.bool(true, "Show Labels")
+showWeeklyCycle = input.bool(true, "Show Weekly Cycle Markers")
+
+// ============================================
+// PROBABILITY TO RETURN MAPPING
+// Based on CSV data - 76 data points
+// Probability = % chance of expiring BELOW that level
+// ============================================
+getProbabilityRange(prob) =>
+    var float lowerReturn = na
+    var float upperReturn = na
+    var string returnLabel = ""
+    
+    // Map probability to return ranges based on percentile data
+    if prob >= 99.6
+        lowerReturn := 6.8
+        upperReturn := 6.9
+        returnLabel := "6.8% to 6.9%"
+    else if prob >= 99.1
+        lowerReturn := 5.0
+        upperReturn := 5.1
+        returnLabel := "5.0% to 5.1%"
+    else if prob >= 98.7
+        lowerReturn := 4.7
+        upperReturn := 4.8
+        returnLabel := "4.7% to 4.8%"
+    else if prob >= 98.3
+        lowerReturn := 4.5
+        upperReturn := 4.6
+        returnLabel := "4.5% to 4.6%"
+    else if prob >= 97.8
+        lowerReturn := 3.9
+        upperReturn := 4.0
+        returnLabel := "3.9% to 4.0%"
+    else if prob >= 97.4
+        lowerReturn := 3.7
+        upperReturn := 3.8
+        returnLabel := "3.7% to 3.8%"
+    else if prob >= 97.0
+        lowerReturn := 3.5
+        upperReturn := 3.6
+        returnLabel := "3.5% to 3.6%"
+    else if prob >= 96.1
+        lowerReturn := 3.2
+        upperReturn := 3.3
+        returnLabel := "3.2% to 3.3%"
+    else if prob >= 95.3
+        lowerReturn := 3.1
+        upperReturn := 3.2
+        returnLabel := "3.1% to 3.2%"
+    else if prob >= 94.4
+        lowerReturn := 3.0
+        upperReturn := 3.1
+        returnLabel := "3.0% to 3.1%"
+    else if prob >= 94.0
+        lowerReturn := 2.9
+        upperReturn := 3.0
+        returnLabel := "2.9% to 3.0%"
+    else if prob >= 93.5
+        lowerReturn := 2.7
+        upperReturn := 2.8
+        returnLabel := "2.7% to 2.8%"
+    else if prob >= 92.7
+        lowerReturn := 2.5
+        upperReturn := 2.6
+        returnLabel := "2.5% to 2.6%"
+    else if prob >= 90.9
+        lowerReturn := 2.4
+        upperReturn := 2.5
+        returnLabel := "2.4% to 2.5%"
+    else if prob >= 89.2
+        lowerReturn := 2.3
+        upperReturn := 2.4
+        returnLabel := "2.3% to 2.4%"
+    else if prob >= 88.4
+        lowerReturn := 2.2
+        upperReturn := 2.3
+        returnLabel := "2.2% to 2.3%"
+    else if prob >= 87.1
+        lowerReturn := 2.1
+        upperReturn := 2.2
+        returnLabel := "2.1% to 2.2%"
+    else if prob >= 86.2
+        lowerReturn := 2.0
+        upperReturn := 2.1
+        returnLabel := "2.0% to 2.1%"
+    else if prob >= 84.9
+        lowerReturn := 1.9
+        upperReturn := 2.0
+        returnLabel := "1.9% to 2.0%"
+    else if prob >= 83.2
+        lowerReturn := 1.8
+        upperReturn := 1.9
+        returnLabel := "1.8% to 1.9%"
+    else if prob >= 82.8
+        lowerReturn := 1.7
+        upperReturn := 1.8
+        returnLabel := "1.7% to 1.8%"
+    else if prob >= 81.5
+        lowerReturn := 1.6
+        upperReturn := 1.7
+        returnLabel := "1.6% to 1.7%"
+    else if prob >= 78.9
+        lowerReturn := 1.5
+        upperReturn := 1.6
+        returnLabel := "1.5% to 1.6%"
+    else if prob >= 77.6
+        lowerReturn := 1.4
+        upperReturn := 1.5
+        returnLabel := "1.4% to 1.5%"
+    else if prob >= 76.3
+        lowerReturn := 1.3
+        upperReturn := 1.4
+        returnLabel := "1.3% to 1.4%"
+    else if prob >= 73.3
+        lowerReturn := 1.2
+        upperReturn := 1.3
+        returnLabel := "1.2% to 1.3%"
+    else if prob >= 69.4
+        lowerReturn := 1.1
+        upperReturn := 1.2
+        returnLabel := "1.1% to 1.2%"
+    else if prob >= 67.2
+        lowerReturn := 1.0
+        upperReturn := 1.1
+        returnLabel := "1.0% to 1.1%"
+    else if prob >= 65.1
+        lowerReturn := 0.9
+        upperReturn := 1.0
+        returnLabel := "0.9% to 1.0%"
+    else if prob >= 62.5
+        lowerReturn := 0.8
+        upperReturn := 0.9
+        returnLabel := "0.8% to 0.9%"
+    else if prob >= 60.3
+        lowerReturn := 0.7
+        upperReturn := 0.8
+        returnLabel := "0.7% to 0.8%"
+    else if prob >= 58.2
+        lowerReturn := 0.6
+        upperReturn := 0.7
+        returnLabel := "0.6% to 0.7%"
+    else if prob >= 55.6
+        lowerReturn := 0.5
+        upperReturn := 0.6
+        returnLabel := "0.5% to 0.6%"
+    else if prob >= 53.0
+        lowerReturn := 0.4
+        upperReturn := 0.5
+        returnLabel := "0.4% to 0.5%"
+    else if prob >= 50.4
+        lowerReturn := 0.3
+        upperReturn := 0.4
+        returnLabel := "0.3% to 0.4%"
+    else if prob >= 47.0
+        lowerReturn := 0.2
+        upperReturn := 0.3
+        returnLabel := "0.2% to 0.3%"
+    else if prob >= 44.4
+        lowerReturn := 0.1
+        upperReturn := 0.2
+        returnLabel := "0.1% to 0.2%"
+    else if prob >= 42.7
+        lowerReturn := 0.0
+        upperReturn := 0.1
+        returnLabel := "0.0% to 0.1%"
+    else if prob >= 40.5
+        lowerReturn := -0.1
+        upperReturn := 0.0
+        returnLabel := "-0.1% to 0.0%"
+    else if prob >= 38.4
+        lowerReturn := -0.2
+        upperReturn := -0.1
+        returnLabel := "-0.2% to -0.1%"
+    else if prob >= 37.1
+        lowerReturn := -0.3
+        upperReturn := -0.2
+        returnLabel := "-0.3% to -0.2%"
+    else if prob >= 34.9
+        lowerReturn := -0.4
+        upperReturn := -0.3
+        returnLabel := "-0.4% to -0.3%"
+    else if prob >= 32.3
+        lowerReturn := -0.5
+        upperReturn := -0.4
+        returnLabel := "-0.5% to -0.4%"
+    else if prob >= 28.4
+        lowerReturn := -0.6
+        upperReturn := -0.5
+        returnLabel := "-0.6% to -0.5%"
+    else if prob >= 27.2
+        lowerReturn := -0.7
+        upperReturn := -0.6
+        returnLabel := "-0.7% to -0.6%"
+    else if prob >= 25.0
+        lowerReturn := -0.8
+        upperReturn := -0.7
+        returnLabel := "-0.8% to -0.7%"
+    else if prob >= 21.6
+        lowerReturn := -0.9
+        upperReturn := -0.8
+        returnLabel := "-0.9% to -0.8%"
+    else if prob >= 18.1
+        lowerReturn := -1.0
+        upperReturn := -0.9
+        returnLabel := "-1.0% to -0.9%"
+    else if prob >= 16.8
+        lowerReturn := -1.1
+        upperReturn := -1.0
+        returnLabel := "-1.1% to -1.0%"
+    else if prob >= 14.7
+        lowerReturn := -1.2
+        upperReturn := -1.1
+        returnLabel := "-1.2% to -1.1%"
+    else if prob >= 12.5
+        lowerReturn := -1.3
+        upperReturn := -1.2
+        returnLabel := "-1.3% to -1.2%"
+    else if prob >= 10.3
+        lowerReturn := -1.4
+        upperReturn := -1.3
+        returnLabel := "-1.4% to -1.3%"
+    else if prob >= 8.2
+        lowerReturn := -1.5
+        upperReturn := -1.4
+        returnLabel := "-1.5% to -1.4%"
+    else if prob >= 6.9
+        lowerReturn := -1.6
+        upperReturn := -1.5
+        returnLabel := "-1.6% to -1.5%"
+    else if prob >= 6.0
+        lowerReturn := -1.7
+        upperReturn := -1.6
+        returnLabel := "-1.7% to -1.6%"
+    else if prob >= 5.2
+        lowerReturn := -1.8
+        upperReturn := -1.7
+        returnLabel := "-1.8% to -1.7%"
+    else if prob >= 4.3
+        lowerReturn := -1.9
+        upperReturn := -1.8
+        returnLabel := "-1.9% to -1.8%"
+    else if prob >= 3.4
+        lowerReturn := -2.0
+        upperReturn := -1.9
+        returnLabel := "-2.0% to -1.9%"
+    else if prob >= 2.6
+        lowerReturn := -2.1
+        upperReturn := -2.0
+        returnLabel := "-2.1% to -2.0%"
+    else if prob >= 1.7
+        lowerReturn := -2.3
+        upperReturn := -2.2
+        returnLabel := "-2.3% to -2.2%"
+    else if prob >= 1.3
+        lowerReturn := -2.4
+        upperReturn := -2.3
+        returnLabel := "-2.4% to -2.3%"
+    else if prob >= 0.9
+        lowerReturn := -2.5
+        upperReturn := -2.4
+        returnLabel := "-2.5% to -2.4%"
+    else if prob >= 0.4
+        lowerReturn := -2.6
+        upperReturn := -2.5
+        returnLabel := "-2.6% to -2.5%"
+    else if prob >= 0.0
+        lowerReturn := -2.7
+        upperReturn := -2.6
+        returnLabel := "-2.7% to -2.6%"
+    else
+        lowerReturn := -5.8
+        upperReturn := -5.7
+        returnLabel := "< -2.7%"
+    
+    [lowerReturn, upperReturn, returnLabel]
+
+// ============================================
+// WEEKLY CYCLE DETECTION
+// NIFTY Weekly: 
+// Before Sep 3, 2025: Friday Open to Thursday Close
+// After Sep 3, 2025: Wednesday Open to Tuesday Close
+// ============================================
+
+// Date threshold for cycle change
+transitionDate = timestamp(2025, 9, 3, 0, 0, 0)
+isAfterTransition = time >= transitionDate
+
+// Day detection
+isWednesday = dayofweek == dayofweek.wednesday
+isTuesday = dayofweek == dayofweek.tuesday
+isFriday = dayofweek == dayofweek.friday
+isThursday = dayofweek == dayofweek.thursday
+
+// Determine which day starts the week based on date
+isWeekStart = isAfterTransition ? (isWednesday and not isWednesday[1]) : (isFriday and not isFriday[1])
+isWeekEnd = isAfterTransition ? isTuesday : isThursday
+
+var float weekOpenPrice = na
+var int weekStartBar = na
+var string cycleType = ""
+
+// ============================================
+// WEEKLY CYCLE DETECTION + RESET FIX
+// ============================================
+
+// Capture opening price at start of weekly cycle
+if isWeekStart
+    weekOpenPrice := open
+    weekStartBar := bar_index
+    cycleType := isAfterTransition ? "Wed→Tue" : "Fri→Thu"
+else if not na(weekOpenPrice[1]) and not isWeekStart
+    weekOpenPrice := weekOpenPrice[1]
+    weekStartBar := weekStartBar[1]
+    cycleType := cycleType[1]
+else
+    // reset when no valid weekOpenPrice exists (forces line break)
+    weekOpenPrice := na
+
+// ============================================
+// CALCULATE STRIKE LEVEL (with proper reset)
+// ============================================
+[lowerRet, upperRet, retLabel] = getProbabilityRange(probabilityInput)
+
+// Use upper bound of return range for strike calculation
+strikeReturn = upperRet
+
+// Calculate strike price and store for the entire week
+var float currentStrikePrice = na
+var float currentRoundedStrike = na
+
+if isWeekStart and not na(weekOpenPrice)
+    currentStrikePrice := weekOpenPrice * (1 + strikeReturn / 100)
+    currentRoundedStrike := math.round(currentStrikePrice / 50) * 50
+else if not na(currentStrikePrice[1]) and not isWeekStart
+    currentStrikePrice := currentStrikePrice[1]
+    currentRoundedStrike := currentRoundedStrike[1]
+else
+    currentStrikePrice := na
+    currentRoundedStrike := na
+
+strikePrice = currentStrikePrice
+roundedStrike = currentRoundedStrike
+
+// ============================================
+// PLOTTING
+// ============================================
+
+// Skip plotting on the first bar of a new week to create a clean break
+plotWeekOpen = not isWeekStart ? weekOpenPrice : na
+plotStrike = not isWeekStart ? roundedStrike : na
+
+// Plot Week Open Line - linebr automatically breaks at gaps
+plot(showWednesdayOpen ? plotWeekOpen : na, 
+     title="Week Open", 
+     color=color.blue, 
+     linewidth=2, 
+     style=plot.style_linebr)
+
+// Plot Strike Level - linebr automatically breaks at gaps
+plot(showStrikeLevel ? plotStrike : na, 
+     title="Option Strike Level", 
+     color=color.red, 
+     linewidth=2, 
+     style=plot.style_linebr)
+
+// ============================================
+// SIGNAL GENERATION
+// ============================================
+// Generate SELL signal on week start (Friday or Wednesday depending on date)
+sellSignal = isWeekStart and not na(roundedStrike)
+
+// Track if price crosses above strike during the week
+var bool priceCrossedStrike = false
+var bool expiryLabelShown = false
+
+// Statistics tracking
+var int totalWeeks = 0
+var int successWeeks = 0
+var int failWeeks = 0
+
+// Reset tracking on new week
+if isWeekStart
+    priceCrossedStrike := false
+    expiryLabelShown := false
+
+// Check if current bar's high crosses above strike
+if not na(roundedStrike) and high >= roundedStrike
+    priceCrossedStrike := true
+
+// Detect end of expiry day based on timeframe
+// For daily or higher timeframes: just check if it's expiry day
+// For intraday: check if it's after 3:15 PM (market close at 3:30 PM)
+isMarketCloseTime = timeframe.isdaily or timeframe.isweekly or timeframe.ismonthly or (hour >= 15 and minute >= 15)
+
+// Show flag on expiry day at market close
+expirySignal = isWeekEnd and isMarketCloseTime and not na(weekOpenPrice) and not na(roundedStrike) and not expiryLabelShown
+
+// Week start and end day names for labels
+startDayLabel = isAfterTransition ? "Wed Open" : "Fri Open"
+endDayLabel = isAfterTransition ? "Tue Close" : "Thu Close"
+
+// Check success/failure based on whether price crossed strike during week
+weekResult = ""
+resultColor = color.gray
+
+if not priceCrossedStrike
+    weekResult := "✓ SUCCESS"
+    resultColor := color.green
+else
+    weekResult := "✗ FAIL"
+    resultColor := color.red
+
+// Update statistics on expiry
+if expirySignal
+    totalWeeks += 1
+    if not priceCrossedStrike
+        successWeeks += 1
+    else
+        failWeeks += 1
+
+// Calculate success rate
+successRate = totalWeeks > 0 ? (successWeeks / totalWeeks) * 100 : 0
+
+// Create label at strike level on week start
+if sellSignal and showLabels
+    label.new(bar_index, roundedStrike, 
+              text="SELL CALL\n" + str.tostring(roundedStrike, "#"), 
+              style=label.style_label_down, 
+              color=color.red, 
+              textcolor=color.white, 
+              size=size.normal)
+
+// Mark week start
+if sellSignal and showWeeklyCycle
+    label.new(bar_index, low, 
+              text="Week Start\n(" + startDayLabel + ")", 
+              style=label.style_label_up, 
+              color=color.new(color.blue, 70), 
+              textcolor=color.white, 
+              size=size.small)
+
+// Mark expiry with result
+if expirySignal and showWeeklyCycle
+    label.new(bar_index, high, 
+              text="Expiry (" + endDayLabel + ")\n" + weekResult + "\nClose: " + str.tostring(close, "#.##") + "\nStrike: " + str.tostring(roundedStrike, "#"), 
+              style=label.style_label_down, 
+              color=resultColor, 
+              textcolor=color.white, 
+              size=size.normal)
+    expiryLabelShown := true
+
+// ============================================
+// INFORMATION TABLE
+// ============================================
+var table infoTable = table.new(position.top_right, 2, 7, border_width=1)
+
+if barstate.islast and showLabels
+    // Header
+    table.cell(infoTable, 0, 0, "Parameter", text_color=color.white, bgcolor=color.gray)
+    table.cell(infoTable, 1, 0, "Value", text_color=color.white, bgcolor=color.gray)
+    
+    // Cycle info - shows current cycle type
+    table.cell(infoTable, 0, 1, "Expiry Cycle", text_color=color.white, bgcolor=color.new(color.purple, 80))
+    table.cell(infoTable, 1, 1, cycleType, text_color=color.white, bgcolor=color.new(color.purple, 80))
+    
+    // Data rows
+    table.cell(infoTable, 0, 2, "Probability", text_color=color.white, bgcolor=color.new(color.blue, 80))
+    table.cell(infoTable, 1, 2, str.tostring(probabilityInput, "#.#") + "%", text_color=color.white, bgcolor=color.new(color.blue, 80))
+    
+    table.cell(infoTable, 0, 3, "Week Open", text_color=color.white, bgcolor=color.new(color.green, 80))
+    table.cell(infoTable, 1, 3, not na(weekOpenPrice) ? str.tostring(weekOpenPrice, "#.##") : "N/A", text_color=color.white, bgcolor=color.new(color.green, 80))
+    
+    table.cell(infoTable, 0, 4, "Calculated Strike", text_color=color.white, bgcolor=color.new(color.orange, 80))
+    table.cell(infoTable, 1, 4, not na(strikePrice) ? str.tostring(strikePrice, "#.##") : "N/A", text_color=color.white, bgcolor=color.new(color.orange, 80))
+    
+    table.cell(infoTable, 0, 5, "Rounded Strike", text_color=color.white, bgcolor=color.new(color.red, 80))
+    table.cell(infoTable, 1, 5, not na(roundedStrike) ? str.tostring(roundedStrike, "#") : "N/A", text_color=color.white, bgcolor=color.new(color.red, 80))
+    
+    table.cell(infoTable, 0, 6, "Strategy", text_color=color.white, bgcolor=color.new(color.purple, 80))
+    table.cell(infoTable, 1, 6, "SELL CALL", text_color=color.white, bgcolor=color.new(color.purple, 80))
+
+// ============================================
+// STATISTICS TABLE
+// ============================================
+var table statsTable = table.new(position.bottom_right, 2, 5, border_width=1)
+
+if barstate.islast and showLabels
+    // Header
+    table.cell(statsTable, 0, 0, "Tested so far..", text_color=color.white, bgcolor=color.gray)
+    table.cell(statsTable, 1, 0, "", text_color=color.white, bgcolor=color.gray)
+    
+    // Stats rows
+    table.cell(statsTable, 0, 1, "Total Weeks", text_color=color.white, bgcolor=color.new(color.blue, 80))
+    table.cell(statsTable, 1, 1, str.tostring(totalWeeks), text_color=color.white, bgcolor=color.new(color.blue, 80))
+    
+    table.cell(statsTable, 0, 2, "Success", text_color=color.white, bgcolor=color.new(color.green, 80))
+    table.cell(statsTable, 1, 2, str.tostring(successWeeks), text_color=color.white, bgcolor=color.new(color.green, 80))
+    
+    table.cell(statsTable, 0, 3, "Fail", text_color=color.white, bgcolor=color.new(color.red, 80))
+    table.cell(statsTable, 1, 3, str.tostring(failWeeks), text_color=color.white, bgcolor=color.new(color.red, 80))
+    
+    table.cell(statsTable, 0, 4, "Success Rate", text_color=color.white, bgcolor=color.new(color.purple, 80))
+    table.cell(statsTable, 1, 4, str.tostring(successRate, "#.#") + "%", text_color=color.white, bgcolor=color.new(color.purple, 80))
+
+// ============================================
+// ALERTS
+// ============================================
+// Alert on week start
+if sellSignal
+    alert("🔔 NIFTY WEEKLY OPTION SIGNAL 🔔\n" + 
+          "SELL CALL at Strike: " + str.tostring(roundedStrike) + "\n" +
+          "Probability: " + str.tostring(probabilityInput, "#.#") + "% (NIFTY expires below strike)\n" +
+          "Week Open: " + str.tostring(weekOpenPrice, "#.##") + "\n" +
+          "Weekly Cycle: " + cycleType + "\n" +
+          "Return Range: " + retLabel, 
+          alert.freq_once_per_bar)
+
+// Alert on expiry with result
+if expirySignal and not na(roundedStrike)
+    alert("📊 NIFTY WEEKLY EXPIRY RESULT 📊\n" + 
+          weekResult + "\n" +
+          "Close: " + str.tostring(close, "#.##") + "\n" +
+          "Strike: " + str.tostring(roundedStrike, "#") + "\n" +
+          "Probability: " + str.tostring(probabilityInput, "#.#") + "%", 
+          alert.freq_once_per_bar)
